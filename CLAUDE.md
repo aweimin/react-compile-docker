@@ -24,7 +24,7 @@ node pack.js       # 将 git 跟踪的脚本打包为 tar.gz(--zip 生成 zip,--
 3. **`docker_build.sh`** — 用 heredoc **重新生成 Dockerfile**,再构建基础镜像 `ui_compile/rockylinux_${LINUX_VERSION}:v${BUILD_DATE}`。
 4. **`docker_node_install.sh`** — 宿主机脚本:下载 Node.js tarball(带缓存,已存在则跳过下载)→ 启动容器并将 `$PWD` 挂载到 `/soft` → 容器内执行 `/soft/node_install.sh` → `docker commit` 提交为新镜像 → `docker save | gzip` 导出为 `*.tar.gz`。
 5. **`node_install.sh`** — **在容器内执行**的脚本(工作目录为 `/soft`):把挂载卷中已解压的 Node.js 目录复制到 `/usr/local/node-v${NODE_VERSION}-linux-x64`,为 `node`/`npm`/`npx` 创建软链接,再用 `npm install -g pnpm` 安装 pnpm 并软链。
-6. **`pack.js`** — 无第三方依赖的归档工具(纯 Node 内置模块,手写 ustar/zip 格式):把 `git ls-files` 列出的已跟踪文件打包为带顶层目录的 tar.gz 或 zip,文件清单无需维护。
+6. **`pack.js`** — 无第三方依赖的归档工具(纯 Node 内置模块,手写 ustar/zip 格式,ESM 版):把 `git ls-files` 列出的已跟踪文件打包为带顶层目录的 tar.gz 或 zip,文件清单无需维护。`.js` 以 ESM 运行依赖 Node ≥ 22.7 的语法自动检测;旧环境用 CJS 备用脚本 **`pack.cjs`**(功能相同)。
 
 ## 关键注意事项
 

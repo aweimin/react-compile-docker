@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 将仓库中的构建脚本打包为 tar.gz / zip 归档。
+ * 将仓库中的构建脚本打包为 tar.gz / zip 归档(ESM 版,主脚本)。
  *
  * 用法:
  *   node pack.js                # 默认生成 .tar.gz
@@ -10,13 +10,13 @@
  *
  * 文件清单来自 git ls-files(即所有已跟踪文件);
  * 仅使用 Node 内置模块,无第三方依赖。
+ * 注:.js 直接以 ESM 运行依赖 Node ≥ 22.7 的模块语法自动检测,
+ *     旧版 Node 或 CommonJS 环境请使用备用脚本 pack.cjs。
  */
-'use strict';
-
-const fs = require('fs');
-const path = require('path');
-const zlib = require('zlib');
-const { execFileSync } = require('child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { execFileSync } from 'node:child_process';
 
 // ====== 参数解析 ======
 const args = process.argv.slice(2);
@@ -24,9 +24,7 @@ let wantTar = false;
 let wantZip = false;
 let outBase = null;
 
-function usage() {
-    console.log('用法: node pack.js [--tar] [--zip] [--out <名称>]');
-}
+const usage = () => console.log('用法: node pack.js [--tar] [--zip] [--out <名称>]');
 
 for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -59,19 +57,17 @@ function listFiles() {
 }
 
 // 归档内统一使用正斜杠路径,并加上顶层目录,解压不会散落当前目录
-function entryName(file, rootDir) {
-    return `${rootDir}/${file.split(path.sep).join('/')}`;
-}
+const entryName = (file, rootDir) => `${rootDir}/${file.split(path.sep).join('/')}`;
 
-function dosTime() {
+const dosTime = () => {
     const d = new Date();
     return ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
-}
+};
 
-function dosDate() {
+const dosDate = () => {
     const d = new Date();
     return (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff;
-}
+};
 
 // ====== ustar(tar)打包 ======
 function tarHeader(entry, content, mtime) {
