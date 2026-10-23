@@ -2,5 +2,6 @@
 node-v*.tar.xz
 node-v*-linux-x64/
 
-# 导出的镜像压缩包
+# 导出的镜像压缩包与脚本归档
 *.tar.gz
+*.zip
