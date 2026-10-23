@@ -1,0 +1,6 @@
+    docker run -it \
+        -v "$PWD:/soft" \
+        -w /soft \
+        --name "rockylinux_9.5_node_v22.15.0" \
+        "ui_compile/rockylinux_9.5:v2025-05-02" \
+        /bin/bash

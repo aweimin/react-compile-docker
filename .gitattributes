@@ -1,0 +1,6 @@
+# 仓库内统一使用 LF:脚本会挂载进 Linux 容器内执行,CRLF 会导致报错
+* text=auto eol=lf
+
+# 二进制构建产物
+*.tar.gz binary
+*.tar.xz binary
