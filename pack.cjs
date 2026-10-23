@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 将仓库中的构建脚本打包为 tar.gz / zip 归档。
+ * 将仓库中的构建脚本打包为 tar.gz / zip 归档(CJS 备用版本)。
  *
  * 用法:
- *   node pack.js                # 默认生成 .tar.gz
- *   node pack.js --zip          # 生成 .zip
- *   node pack.js --tar --zip    # 两种格式都生成
- *   node pack.js --out 自定义名  # 自定义输出文件名(不含扩展名)
+ *   node pack.cjs               # 默认生成 .tar.gz
+ *   node pack.cjs --zip         # 生成 .zip
+ *   node pack.cjs --tar --zip   # 两种格式都生成
+ *   node pack.cjs --out 自定义名 # 自定义输出文件名(不含扩展名)
  *
  * 文件清单来自 git ls-files(即所有已跟踪文件);
  * 仅使用 Node 内置模块,无第三方依赖。
@@ -25,7 +25,7 @@ let wantZip = false;
 let outBase = null;
 
 function usage() {
-    console.log('用法: node pack.js [--tar] [--zip] [--out <名称>]');
+    console.log('用法: node pack.cjs [--tar] [--zip] [--out <名称>]');
 }
 
 for (let i = 0; i < args.length; i++) {
