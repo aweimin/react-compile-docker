@@ -1,93 +1,76 @@
 # React Compile Docker
 
+构建用于前端 UI 编译的 Docker 镜像:基于 RockyLinux 9.8,安装 Node.js 24.22.1,通过 `docker commit` 固化后导出为 `tar.gz` 离线包,供编译环境分发使用。
 
+## 仓库
 
-## Getting started
+- GitHub:https://github.com/aweimin/react-compile-docker
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 环境要求
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Docker(含 `docker build` / `docker commit` / `docker save` 权限)
+- `wget`、`tar`、`gzip`
+- Node.js ≥ 22.7(仅本地打包时需要;打包脚本用纯 Node 内置模块,无第三方依赖)
 
-## Add your files
+## 脚本说明
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+| 脚本 | 职责 |
+| --- | --- |
+| `version.sh` | 单一事实来源。定义 `LINUX_VERSION`、`NODE_VERSION`、`BUILD_DATE` 及各镜像 tag。升级版本只改这里。 |
+| `build_node.sh` | 构建入口。依次调用下面的脚本,构建完成后自动清理旧缓存和镜像。 |
+| `docker_build.sh` | 用 heredoc **重新生成 `Dockerfile`**,再构建 RockyLinux 基础镜像。改镜像内容请改这里的 heredoc,不要改手写的 `Dockerfile`(会被覆盖)。 |
+| `docker_node_install.sh` | 宿主机脚本:下载 Node.js tarball(带缓存)→ 启动容器挂载 `$PWD` 到 `/soft` → 容器内执行 `node_install.sh` → `docker commit` 提交镜像 → `docker save \| gzip` 导出 tar.gz。 |
+| `node_install.sh` | **容器内执行**。复制 Node.js 到 `/usr/local`,创建 `node`/`npm`/`npx` 软链,安装 pnpm。 |
+| `cleanup_cache.sh` | 宿主机定时清理脚本(在服务器上运行,不由构建链调用)。清理 30 天以上的缓存、旧镜像、编辑器与工具缓存。 |
+| `pack.js` / `pack.cjs` | 把仓库文件打包为 `tar.gz` / `zip` 归档(带顶层目录,解压不散落)。`pack.js` 是 ESM 主脚本,`pack.cjs` 是旧版 Node 的 CJS 备用。 |
 
+## 使用方法
+
+### 构建镜像
+
+```bash
+cd /path/to/react-compile-docker
+./build_node.sh
 ```
-cd existing_repo
-git remote add origin https://gitlab.hillstonenet.com/webui/tools/react-compile-docker.git
-git branch -M main
-git push -uf origin main
+
+产物:
+- Docker 镜像:`ui_compile/rockylinux_9.8_node_v24.22.1:<日期>`
+- 离线包:`rockylinux_9.8_node_v24.22.1.tar.gz`
+
+### 打包脚本分发
+
+```bash
+node pack.js                # 默认生成 react-compile-docker_<日期>.tar.gz
+node pack.js --zip          # 生成 .zip
+node pack.js --tar --zip    # 两种格式都生成
+node pack.js --out myname   # 自定义输出文件名(不含扩展名)
 ```
 
-## Integrate with your tools
+文件清单优先取 `git ls-files`;非 git 环境回退到内置清单(含 `cleanup_cache.sh`)。旧版 Node 用 `node pack.cjs`,用法相同。
 
-- [ ] [Set up project integrations](https://gitlab.hillstonenet.com/webui/tools/react-compile-docker/-/settings/integrations)
+### 服务器部署与定时清理
 
-## Collaborate with your team
+把打包文件解压后,脚本放到服务器 `/root/dockerReact/`,清理脚本放到 `/root/cleanup_cache.sh`,然后配置 crontab:
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+```bash
+# 每周一 03:00 执行清理
+0 3 * * 1 /root/cleanup_cache.sh >/dev/null 2>&1
+```
 
-## Test and Deploy
+清理日志记录到 `/var/log/cleanup_cache.log`。
 
-Use the built-in continuous integration in GitLab.
+## 缓存清理机制
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+磁盘占用有两层清理,防止日期 tag 与构建缓存无限堆积:
 
-***
+1. **构建后清理**(`build_node.sh` 末尾):清 30 天+ 构建缓存、悬空镜像、30 天+ 的 tar.gz,每个 `ui_compile/*` 仓库只保留最近 2 个 tag。
+2. **每周定时清理**(`cleanup_cache.sh`,crontab 驱动):在上述基础上,还清理 30 天以上的灵码索引、VS Code 旧版本(按 `lru.json` 保留最近 3 个)、nginx 大日志、dnf 缓存。
 
-# Editing this README
+背景:每次构建用日期作 tag,若不清理旧镜像和缓存,磁盘会被逐步占满。这两段清理逻辑不要删除。
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## 注意事项
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- 手写的 `Dockerfile` 是生成物,每次构建都会被 `docker_build.sh` 覆盖。
+- 若 `NODE_VERSION` 变更,先删掉本地旧版 `node-v*-linux-x64` 目录和缓存的 tarball,否则容器内会装到旧版本。
+- 历史镜像 tag 用过 `%Y-%m-%d` 格式,当前为 `%Y%m%d`,清理旧镜像时注意兼容。
+- 替换服务器脚本后,建议用 `sha256sum` 对比本地与服务器文件,确认生效。
