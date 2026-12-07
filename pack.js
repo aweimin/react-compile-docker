@@ -8,7 +8,8 @@
  *   node pack.js --tar --zip    # 两种格式都生成
  *   node pack.js --out 自定义名  # 自定义输出文件名(不含扩展名)
  *
- * 文件清单来自 git ls-files(即所有已跟踪文件);
+ * 文件清单优先来自 git ls-files(所有已跟踪文件);
+ * 非 git 环境回退到内置清单(含 cleanup_cache.sh)。
  * 仅使用 Node 内置模块,无第三方依赖。
  * 注:.js 直接以 ESM 运行依赖 Node ≥ 22.7 的模块语法自动检测,
  *     旧版 Node 或 CommonJS 环境请使用备用脚本 pack.cjs。
@@ -41,18 +42,23 @@ const logInfo = (msg) => console.log(`[INFO] ${msg}`);
 
 // 文件清单:优先取 git 已跟踪文件,非 git 环境回退到固定清单
 function listFiles() {
+    const fallback = [
+        'build_node.sh',
+        'docker_build.sh',
+        'docker_node_install.sh',
+        'node_install.sh',
+        'version.sh',
+        'Dockerfile',
+        'cleanup_cache.sh',
+    ];
     try {
         const out = execFileSync('git', ['ls-files', '-z'], { encoding: 'buffer' });
-        return out.toString().split('\0').filter(Boolean);
+        const files = out.toString().split('\0').filter(Boolean);
+        // 目录不在 git 仓库但父目录是时,ls-files 会返回空而不报错,
+        // 此时必须用回退清单,否则会打出空包。
+        return files.length > 0 ? files : fallback;
     } catch {
-        return [
-            'build_node.sh',
-            'docker_build.sh',
-            'docker_node_install.sh',
-            'node_install.sh',
-            'version.sh',
-            'Dockerfile',
-        ];
+        return fallback;
     }
 }
 
