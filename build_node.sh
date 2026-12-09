@@ -19,20 +19,20 @@ source ./docker_node_install.sh
 echo "构建完成,执行收尾清理..."
 
 # 1. 清理超过 30 天的构建缓存
-docker builder prune -f --filter "until=720h" >/dev/null 2>&1
+podman builder prune -f --filter "until=720h" >/dev/null 2>&1
 
 # 2. 清理悬空镜像(<none>,不删有标签的)
-docker image prune -f >/dev/null 2>&1
+podman image prune -f >/dev/null 2>&1
 
 # 3. 清理旧的 ui_compile 镜像:每个仓库只保留最近 2 个 tag
 for repo in \
     "ui_compile/rockylinux_${LINUX_VERSION}" \
     "ui_compile/rockylinux_${LINUX_VERSION}_node_v${NODE_VERSION}"; do
-    docker images "$repo" --format "{{.ID}} {{.CreatedAt}}" 2>/dev/null \
+    podman images "$repo" --format "{{.ID}} {{.CreatedAt}}" 2>/dev/null \
         | sort -k2,3r \
         | tail -n +3 \
         | awk '{print $1}' \
-        | xargs -r docker rmi -f >/dev/null 2>&1
+        | xargs -r podman rmi -f >/dev/null 2>&1
 done
 
 # 4. 清理超过 30 天的镜像导出包

@@ -2,8 +2,8 @@
 BUILD_DATE=$(date +%Y%m%d)
 
 # Node.js 和 Linux 版本定义
-LINUX_VERSION="9.8"
-NODE_VERSION="24.22.1"
+LINUX_VERSION="9.9"
+NODE_VERSION="24.24.0"
 
 # 镜像相关变量
 LINUX_DOCKER_NAME_TAG="ui_compile/rockylinux_${LINUX_VERSION}:v${BUILD_DATE}"

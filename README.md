@@ -1,6 +1,6 @@
 # React Compile Docker
 
-构建用于前端 UI 编译的 Docker 镜像:基于 RockyLinux 9.8,安装 Node.js 24.22.1,通过 `docker commit` 固化后导出为 `tar.gz` 离线包,供编译环境分发使用。
+构建用于前端 UI 编译的 Docker 镜像:基于 RockyLinux 9.9,安装 Node.js 24.24.0,通过 `podman commit` 固化后导出为 `tar.gz` 离线包,供编译环境分发使用。容器引擎为 Podman。
 
 ## 仓库
 
@@ -8,7 +8,7 @@
 
 ## 环境要求
 
-- Docker(含 `docker build` / `docker commit` / `docker save` 权限)
+- Podman(脚本直接调用 `podman` 命令;镜像名用完整 `docker.io/` 前缀,兼容 podman 短名策略)
 - `wget`、`tar`、`gzip`
 - Node.js ≥ 22.7(仅本地打包时需要;打包脚本用纯 Node 内置模块,无第三方依赖)
 
@@ -19,7 +19,7 @@
 | `version.sh` | 单一事实来源。定义 `LINUX_VERSION`、`NODE_VERSION`、`BUILD_DATE` 及各镜像 tag。升级版本只改这里。 |
 | `build_node.sh` | 构建入口。依次调用下面的脚本,构建完成后自动清理旧缓存和镜像。 |
 | `docker_build.sh` | 用 heredoc **重新生成 `Dockerfile`**,再构建 RockyLinux 基础镜像。改镜像内容请改这里的 heredoc,不要改手写的 `Dockerfile`(会被覆盖)。 |
-| `docker_node_install.sh` | 宿主机脚本:下载 Node.js tarball(带缓存)→ 启动容器挂载 `$PWD` 到 `/soft` → 容器内执行 `node_install.sh` → `docker commit` 提交镜像 → `docker save \| gzip` 导出 tar.gz。 |
+| `docker_node_install.sh` | 宿主机脚本:下载 Node.js tarball(带缓存)→ 启动容器挂载 `$PWD` 到 `/soft` → 容器内执行 `node_install.sh` → `podman commit` 提交镜像 → `podman save \| gzip` 导出 tar.gz。 |
 | `node_install.sh` | **容器内执行**。复制 Node.js 到 `/usr/local`,创建 `node`/`npm`/`npx` 软链,安装 pnpm。 |
 | `cleanup_cache.sh` | 宿主机定时清理脚本(在服务器上运行,不由构建链调用)。清理 30 天以上的缓存、旧镜像、编辑器与工具缓存。 |
 | `pack.js` / `pack.cjs` | 把仓库文件打包为 `tar.gz` / `zip` 归档(带顶层目录,解压不散落)。`pack.js` 是 ESM 主脚本,`pack.cjs` 是旧版 Node 的 CJS 备用。 |
@@ -34,8 +34,8 @@ cd /path/to/react-compile-docker
 ```
 
 产物:
-- Docker 镜像:`ui_compile/rockylinux_9.8_node_v24.22.1:<日期>`
-- 离线包:`rockylinux_9.8_node_v24.22.1.tar.gz`
+- Docker 镜像:`ui_compile/rockylinux_9.9_node_v24.24.0:<日期>`
+- 离线包:`rockylinux_9.9_node_v24.24.0.tar.gz`
 
 ### 打包脚本分发
 

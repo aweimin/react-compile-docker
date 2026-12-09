@@ -24,8 +24,8 @@ cleanup() {
     local exit_code=$?
 
     log_info "执行清理..."
-    if docker inspect --type=container "${LINUX_DOCKER_NODE_NAME}" &>/dev/null; then
-        docker rm -f "${LINUX_DOCKER_NODE_NAME}" || log_warn "清理容器失败: ${LINUX_DOCKER_NODE_NAME}"
+    if podman inspect --type=container "${LINUX_DOCKER_NODE_NAME}" &>/dev/null; then
+        podman rm -f "${LINUX_DOCKER_NODE_NAME}" || log_warn "清理容器失败: ${LINUX_DOCKER_NODE_NAME}"
     fi
 
     if [ "$exit_code" -ne 0 ]; then
@@ -61,12 +61,12 @@ download_node() {
 # 清理旧容器和镜像
 clean_existing_container_and_image() {
     log_info "清理已有容器与镜像..."
-    if docker inspect --type=container "${LINUX_DOCKER_NODE_NAME}" &>/dev/null; then
-        docker rm -f "${LINUX_DOCKER_NODE_NAME}"
+    if podman inspect --type=container "${LINUX_DOCKER_NODE_NAME}" &>/dev/null; then
+        podman rm -f "${LINUX_DOCKER_NODE_NAME}"
     fi
 
-    if docker inspect --type=image "${LINUX_DOCKER_NODE_NAME_TAG}" &>/dev/null; then
-        docker rmi "${LINUX_DOCKER_NODE_NAME_TAG}"
+    if podman inspect --type=image "${LINUX_DOCKER_NODE_NAME_TAG}" &>/dev/null; then
+        podman rmi "${LINUX_DOCKER_NODE_NAME_TAG}"
     fi
 }
 
@@ -74,7 +74,7 @@ clean_existing_container_and_image() {
 run_container_and_install_node() {
     log_info "启动容器并安装 Node.js..."
     # 不加 -it:无人值守(如 CI)环境下无 TTY 时 -t 会直接报错
-    docker run \
+    podman run \
         -v "$PWD:/soft" \
         -w /soft \
         --name "${LINUX_DOCKER_NODE_NAME}" \
@@ -84,7 +84,7 @@ run_container_and_install_node() {
     # 提示手动调试用的命令(交互式需要 -it)
     log_info "如需手动进入容器调试,可执行:"
     cat <<EOF
-docker run -it \
+podman run -it \
     -v "\$PWD:/soft" \
     -w /soft \
     --name "${LINUX_DOCKER_NODE_NAME}" \
@@ -95,13 +95,14 @@ EOF
 # 提交镜像
 commit_image() {
     log_info "提交新镜像: ${LINUX_DOCKER_NODE_NAME_TAG}"
-    docker commit -m "Node v${NODE_VERSION}" "${LINUX_DOCKER_NODE_NAME}" "${LINUX_DOCKER_NODE_NAME_TAG}"
+    # 不加 -m:podman 的 --message 仅兼容 OCI 格式,commit 默认 Docker 格式时会报错
+    podman commit "${LINUX_DOCKER_NODE_NAME}" "${LINUX_DOCKER_NODE_NAME_TAG}"
 }
 
 # 保存为 tar.gz
 save_image_to_tar_gz() {
     log_info "导出镜像为压缩文件: ${OUTPUT_TAR}"
-    docker save "${LINUX_DOCKER_NODE_NAME_TAG}" | gzip > "${OUTPUT_TAR}"
+    podman save "${LINUX_DOCKER_NODE_NAME_TAG}" | gzip > "${OUTPUT_TAR}"
 }
 
 # 主流程

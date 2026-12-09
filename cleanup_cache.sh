@@ -10,11 +10,11 @@ log "清理前: $(df -h / | tail -1)"
 
 # 1. Docker 构建缓存(保留 30 天内)
 log "--- Docker build cache (until=720h) ---"
-docker builder prune -f --filter "until=720h" 2>&1 | tee -a /var/log/cleanup_cache.log
+podman builder prune -f --filter "until=720h" 2>&1 | tee -a /var/log/cleanup_cache.log
 
 # 2. 悬空镜像(无容器引用的 <none>)
 log "--- 悬空镜像 ---"
-docker image prune -f 2>&1 | tee -a /var/log/cleanup_cache.log
+podman image prune -f 2>&1 | tee -a /var/log/cleanup_cache.log
 
 # 3. 灵码索引缓存(超过 30 天未修改的 meta 目录)
 if [ -d /root/.lingma/index/meta ]; then
