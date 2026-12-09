@@ -40,7 +40,7 @@ cd /path/to/react-compile-docker
 ### 打包脚本分发
 
 ```bash
-node pack.js                # 默认生成 react-compile-docker_<日期>.tar.gz
+node pack.js                # 默认生成 react-compile-podman_<日期>.tar.gz
 node pack.js --zip          # 生成 .zip
 node pack.js --tar --zip    # 两种格式都生成
 node pack.js --out myname   # 自定义输出文件名(不含扩展名)

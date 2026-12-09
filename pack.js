@@ -188,7 +188,7 @@ function makeZip(files, rootDir) {
 // ====== 主流程 ======
 function main() {
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const base = (outBase || `react-compile-docker_${stamp}`).replace(/(\.tar\.gz|\.tgz|\.zip)$/, '');
+    const base = (outBase || `react-compile-podman_${stamp}`).replace(/(\.tar\.gz|\.tgz|\.zip)$/, '');
     const rootDir = base;
 
     const files = listFiles().filter((f) => {
